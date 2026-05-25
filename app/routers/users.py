@@ -18,7 +18,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 @router.get(
     "/me",
     response_model=UserOut,
-    summary="Get the currently authenticated user",
+    summary="Get profile",
 )
 async def read_me(
     user: Annotated[User, Depends(get_current_user)],
@@ -29,7 +29,7 @@ async def read_me(
 @router.patch(
     "/me",
     response_model=UserOut,
-    summary="Update own profile (first_name / last_name / patronymic / email)",
+    summary="Update profile",
 )
 async def update_me(
     payload: UserUpdate,
@@ -56,7 +56,7 @@ async def update_me(
 
 @router.patch(
     "/me/password",
-    summary="Change own password",
+    summary="Change password",
 )
 async def change_password(
     payload: PasswordChange,
@@ -77,7 +77,7 @@ async def change_password(
 @router.delete(
     "/me",
     status_code=status.HTTP_200_OK,
-    summary="Soft-delete own account (is_active=False) and logout",
+    summary="Delete account",
 )
 async def delete_me(
     user: Annotated[User, Depends(get_current_user)],

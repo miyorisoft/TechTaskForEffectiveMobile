@@ -8,12 +8,13 @@ from fastapi import APIRouter, Depends
 from app.core.dependencies import require_permission
 
 
-router = APIRouter(tags=["mock"])
+router = APIRouter(tags=["resources"])
 
 
 @router.get(
     "/products",
     dependencies=[Depends(require_permission("products", "read"))],
+    summary="List products",
 )
 async def list_products() -> list[dict[str, Any]]:
     return [{"id": 1, "name": "Product A"}]
@@ -22,6 +23,7 @@ async def list_products() -> list[dict[str, Any]]:
 @router.post(
     "/products",
     dependencies=[Depends(require_permission("products", "create"))],
+    summary="Create product",
 )
 async def create_product() -> dict[str, Any]:
     return {"id": 2, "name": "New Product"}
@@ -30,6 +32,7 @@ async def create_product() -> dict[str, Any]:
 @router.get(
     "/orders",
     dependencies=[Depends(require_permission("orders", "read"))],
+    summary="List orders",
 )
 async def list_orders() -> list[dict[str, Any]]:
     return [{"id": 1, "status": "pending"}]
@@ -38,6 +41,7 @@ async def list_orders() -> list[dict[str, Any]]:
 @router.get(
     "/shops",
     dependencies=[Depends(require_permission("shops", "read"))],
+    summary="List shops",
 )
 async def list_shops() -> list[dict[str, Any]]:
     return [{"id": 1, "name": "Shop 1"}]

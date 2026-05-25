@@ -19,7 +19,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
     "/register",
     response_model=UserOut,
     status_code=status.HTTP_201_CREATED,
-    summary="Register a new user (default role: user)",
+    summary="Register",
 )
 async def register(
     payload: UserCreate,
@@ -32,7 +32,7 @@ async def register(
 @router.post(
     "/login",
     response_model=TokenOut,
-    summary="Login with email + password, returns a JWT access token",
+    summary="Login",
 )
 async def login(
     payload: LoginIn,
@@ -45,7 +45,7 @@ async def login(
 
 @router.post(
     "/logout",
-    summary="Stateless logout (client must discard the token)",
+    summary="Logout",
 )
 async def logout(
     _user: Annotated[User, Depends(get_current_user)],

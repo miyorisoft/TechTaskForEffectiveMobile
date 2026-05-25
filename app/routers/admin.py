@@ -22,7 +22,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
     "/rules",
     response_model=list[AccessRuleOut],
     dependencies=[Depends(require_permission("rules", "read_all"))],
-    summary="List all access rules",
+    summary="List access rules",
 )
 async def list_rules(
     db: Annotated[AsyncSession, Depends(get_db)],
@@ -36,7 +36,7 @@ async def list_rules(
     "/rules",
     response_model=AccessRuleOut,
     dependencies=[Depends(require_permission("rules", "create"))],
-    summary="Create or update a rule for (role_id, element_id)",
+    summary="Create or update rule",
 )
 async def upsert_rule(
     payload: AccessRuleIn,
@@ -56,7 +56,7 @@ async def upsert_rule(
     "/rules/{rule_id}",
     response_model=AccessRuleOut,
     dependencies=[Depends(require_permission("rules", "update_all"))],
-    summary="Patch boolean permissions on an existing rule",
+    summary="Update rule",
 )
 async def patch_rule(
     rule_id: uuid.UUID,

@@ -12,6 +12,12 @@ app = FastAPI(
         "Manual JWT auth and RBAC via roles / business_elements / access_rules."
     ),
     version="1.0.0",
+    openapi_tags=[
+        {"name": "auth", "description": "Registration, login, logout"},
+        {"name": "users", "description": "Current user profile management"},
+        {"name": "admin", "description": "RBAC rules management (admin only)"},
+        {"name": "resources", "description": "Mock business resources"},
+    ],
 )
 
 
