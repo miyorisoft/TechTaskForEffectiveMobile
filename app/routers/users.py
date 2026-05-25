@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user, get_db
+from app.core.security import hash_password, verify_password
 from app.models.user import User
 from app.repositories.user_repo import UserRepository
-from app.schemas.user import UserOut, UserUpdate
+from app.schemas.user import PasswordChange, UserOut, UserUpdate
 
 
 router = APIRouter(prefix="/users", tags=["users"])
@@ -51,6 +52,26 @@ async def update_me(
             )
 
     return await repo.update(user, updates)
+
+
+@router.patch(
+    "/me/password",
+    summary="Change own password",
+)
+async def change_password(
+    payload: PasswordChange,
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> dict[str, str]:
+    if not verify_password(payload.old_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Wrong current password",
+        )
+
+    repo = UserRepository(db)
+    await repo.update_password(user, hash_password(payload.new_password))
+    return {"detail": "Password updated successfully"}
 
 
 @router.delete(
