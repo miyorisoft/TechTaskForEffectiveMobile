@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import Counter
+
 from httpx import AsyncClient
 
 
@@ -11,6 +13,14 @@ USER_PAYLOAD: dict[str, str | None] = {
     "password": "Password1!",
     "password_confirm": "Password1!",
 }
+
+
+async def _login_token(client: AsyncClient, email: str, password: str) -> str:
+    r = await client.post(
+        "/auth/login", json={"email": email, "password": password}
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["access_token"]
 
 
 async def test_register_success(client: AsyncClient) -> None:
@@ -63,13 +73,9 @@ async def test_me_unauthorized(client: AsyncClient) -> None:
 
 async def test_soft_delete(client: AsyncClient) -> None:
     await client.post("/auth/register", json=USER_PAYLOAD)
-
-    login = await client.post(
-        "/auth/login",
-        json={"email": USER_PAYLOAD["email"], "password": USER_PAYLOAD["password"]},
+    token = await _login_token(
+        client, USER_PAYLOAD["email"], USER_PAYLOAD["password"]
     )
-    assert login.status_code == 200
-    token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
     r = await client.delete("/users/me", headers=headers)
@@ -81,3 +87,90 @@ async def test_soft_delete(client: AsyncClient) -> None:
     )
     assert relogin.status_code == 401
     assert "disabled" in relogin.json()["detail"].lower()
+
+
+async def test_change_password(client: AsyncClient) -> None:
+    await client.post("/auth/register", json=USER_PAYLOAD)
+    token = await _login_token(
+        client, USER_PAYLOAD["email"], USER_PAYLOAD["password"]
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    new_password = "NewPass99!"
+    r = await client.patch(
+        "/users/me/password",
+        headers=headers,
+        json={
+            "old_password": USER_PAYLOAD["password"],
+            "new_password": new_password,
+            "new_password_confirm": new_password,
+        },
+    )
+    assert r.status_code == 200, r.text
+    assert "updated" in r.json()["detail"].lower()
+
+    # old password no longer works
+    old = await client.post(
+        "/auth/login",
+        json={"email": USER_PAYLOAD["email"], "password": USER_PAYLOAD["password"]},
+    )
+    assert old.status_code == 401
+
+    # new one does
+    new = await client.post(
+        "/auth/login",
+        json={"email": USER_PAYLOAD["email"], "password": new_password},
+    )
+    assert new.status_code == 200
+
+
+async def test_wrong_old_password(client: AsyncClient) -> None:
+    await client.post("/auth/register", json=USER_PAYLOAD)
+    token = await _login_token(
+        client, USER_PAYLOAD["email"], USER_PAYLOAD["password"]
+    )
+    headers = {"Authorization": f"Bearer {token}"}
+
+    r = await client.patch(
+        "/users/me/password",
+        headers=headers,
+        json={
+            "old_password": "WrongPass1!",
+            "new_password": "Brandnew1!",
+            "new_password_confirm": "Brandnew1!",
+        },
+    )
+    assert r.status_code == 400
+    assert "wrong" in r.json()["detail"].lower()
+
+
+async def test_forbidden_post_products(client: AsyncClient) -> None:
+    token = await _login_token(client, "user@test.com", "User1234!")
+
+    r = await client.post(
+        "/products", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert r.status_code == 403
+
+
+async def test_admin_update_rule(client: AsyncClient) -> None:
+    token = await _login_token(client, "admin@test.com", "Admin1234!")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    rules = (await client.get("/admin/rules", headers=headers)).json()
+
+    # guest is the only role with a single rule in the seed (guest/products)
+    counts = Counter(r["role_id"] for r in rules)
+    guest_role_id = next(rid for rid, c in counts.items() if c == 1)
+    guest_products = next(r for r in rules if r["role_id"] == guest_role_id)
+    assert guest_products["create"] is False  # baseline from seed
+
+    r = await client.patch(
+        f"/admin/rules/{guest_products['id']}",
+        headers=headers,
+        json={"create": True},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["create"] is True
+    assert body["id"] == guest_products["id"]

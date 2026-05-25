@@ -44,11 +44,24 @@ async def _prepare_database() -> AsyncIterator[None]:
 
 
 @pytest.fixture(autouse=True)
-async def _clean_users_before_test() -> AsyncIterator[None]:
-    """Each test starts with an empty `users` table (roles/rules preserved)."""
+async def _reset_state_before_test() -> AsyncIterator[None]:
+    """Reset DB state before every test:
+
+    - delete users NOT in the seed list (test-created users)
+    - re-run `seed()` (idempotent) so:
+        * any soft-deleted seed user comes back fresh
+        * any mutated access_rule flag is re-synced to the canonical policy
+    """
     async with AsyncSessionLocal() as db:
-        await db.execute(text("DELETE FROM users"))
+        await db.execute(
+            text(
+                "DELETE FROM users "
+                "WHERE email NOT IN "
+                "('admin@test.com', 'manager@test.com', 'user@test.com')"
+            )
+        )
         await db.commit()
+    await seed()
     yield
 
 
