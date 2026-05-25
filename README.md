@@ -1,27 +1,40 @@
 # EM Auth — Auth + RBAC Backend
 
-Тестовое задание Effective Mobile. FastAPI-сервис с ручной JWT-аутентификацией и
-ролевой моделью доступа (RBAC) поверх PostgreSQL/SQLAlchemy async, Alembic и Docker.
+![Python](https://img.shields.io/badge/Python-3.11-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?logo=fastapi)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-336791?logo=postgresql)
+![License](https://img.shields.io/badge/license-MIT-green)
+
+Тестовое задание Effective Mobile.
 
 ---
 
 ## 1. Описание
 
-Бэкенд реализует:
+Написал backend с собственной JWT-аутентификацией и ролевой моделью доступа
+(RBAC) поверх FastAPI / SQLAlchemy async / PostgreSQL. Никаких готовых auth-пакетов
+типа `fastapi-users` или `dj-rest-auth` — всё руками, чтобы видеть что именно
+происходит с токеном на каждом шаге.
 
-- регистрацию, логин, логаут пользователей (JWT Bearer, без готовых «коробочных» решений);
-- ролевую модель `Role` × `BusinessElement` → `AccessRule` (7 булевых разрешений
-  на пару «роль / сущность»);
-- админский CRUD по правилам доступа (`/admin/rules`);
-- мок-эндпоинты бизнес-ресурсов (`/products`, `/orders`, `/shops`), которые
-  ничего не делают в БД, но проверяют права через тот же механизм.
+Взял FastAPI, а не Django: для маленького сервиса проще контролировать что
+происходит с токенами и middleware, чем бороться с настройками `dj-rest-auth`,
+плюс async «из коробки» — `asyncpg` + SQLAlchemy 2.0 без танцев с greenlet'ами.
 
-Архитектура — Clean Architecture:
+Что внутри:
+
+- `/auth/*` — регистрация, логин, logout (stateless), смена пароля
+- `Role × BusinessElement → AccessRule` — 7 булевых флагов (`read`, `read_all`,
+  `create`, `update`, `update_all`, `delete`, `delete_all`) на пару «роль /
+  сущность». Сама проверка — фабрика `require_permission(element, action)`,
+  которая возвращает FastAPI Depends.
+- `/admin/rules` — CRUD над правилами (нужно собственное право `rules.*`)
+- `/products`, `/orders`, `/shops` — стабы без БД, они тут чтобы проверить что
+  RBAC реально режет доступ роли
+
+Слои:
 
 ```text
 routers/  → services/  → repositories/  → models/
-   ▲          (бизнес-логика)   (CRUD)         (SQLAlchemy ORM)
-   │
 schemas/   (Pydantic v2 DTO)
 core/      (config, security, dependencies)
 db/        (engine, AsyncSessionLocal, seed)
@@ -228,6 +241,7 @@ curl -X POST http://localhost:8000/auth/login \
 | POST   | `/auth/logout`           | `Bearer`                                | Stateless 200 `{"detail": "Logged out"}`                    |
 | GET    | `/users/me`              | `Bearer`                                | Профиль текущего пользователя                               |
 | PATCH  | `/users/me`              | `Bearer`                                | Обновить `first_name` / `last_name` / `patronymic` / `email` |
+| PATCH  | `/users/me/password`     | `Bearer`                                | Смена пароля (проверка старого + полиси на новый)           |
 | DELETE | `/users/me`              | `Bearer`                                | Soft-delete: `is_active=False` + 200                        |
 | GET    | `/admin/rules`           | `rules.read_all`                        | Список всех `AccessRule`                                    |
 | POST   | `/admin/rules`           | `rules.create`                          | Upsert правила для `(role_id, element_id)`                  |
