@@ -28,9 +28,7 @@ services:
       ALGORITHM: HS256
       ACCESS_TOKEN_EXPIRE_MINUTES: 60
     ports:
-      # Host port 8080 -> container port 8000.
-      # (Port 8000 on the host is already taken by another service on this machine.)
-      - "8080:8000"
+      - "8000:8000"
 
 volumes:
   pgdata:
